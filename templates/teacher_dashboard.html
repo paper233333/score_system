@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>教师端 - 综合管理平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        .tab-content { padding-top: 20px; }
+        .stats-card { border-left: 4px solid #0d6efd; margin-bottom: 15px; }
+        .btn-sm { margin: 2px; }
+        .modal-xl { max-width: 90%; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-success">
+    <div class="container">
+        <span class="navbar-brand">教师端 - 综合管理 ({{ name }})</span>
+        <a href="/logout" class="btn btn-outline-light">退出</a>
+    </div>
+</nav>
+
+<div class="container mt-3">
+    <!-- 标签页导航 -->
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="scores-tab" data-bs-toggle="tab" data-bs-target="#scores" type="button" role="tab">成绩管理</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="export-tab" data-bs-toggle="tab" data-bs-target="#export" type="button" role="tab">导入/导出</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="stats-tab" data-bs-toggle="tab" data-bs-target="#stats" type="button" role="tab">成绩统计图表</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="grading-tab" data-bs-toggle="tab" data-bs-target="#grading" type="button" role="tab">成绩构成自定义</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="courseclass-tab" data-bs-toggle="tab" data-bs-target="#courseclass" type="button" role="tab">课程与班级管理</button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="myTabContent">
+        <!-- 1. 成绩管理 -->
+        <div class="tab-pane fade show active" id="scores" role="tabpanel">
+            <!-- 筛选行：增加“全部”按钮 -->
+            <div class="row mb-3">
+                <div class="col-md-3">
+                    <select id="filterCourse" class="form-select">
+                        <option value="">全部课程</option>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <button id="clearFilterBtn" class="btn btn-outline-secondary btn-sm">全部</button>
+                </div>
+                <div class="col-md-2">
+                    <button id="sortStudentBtn" class="btn btn-secondary btn-sm">按学生排序</button>
+                </div>
+                <div class="col-md-2">
+                    <button id="sortCourseBtn" class="btn btn-secondary btn-sm">按课程排序</button>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addScoreModal">+ 新增成绩</button>
+                </div>
+            </div>
+            <table class="table table-bordered" id="scoreTable">
+                <thead>
+                    <tr>
+                        <th>学生姓名</th>
+                        <th>班级</th>          <!-- 新增班级列 -->
+                        <th>课程名称</th>
+                        <th>平时成绩</th>
+                        <th>期末成绩</th>
+                        <th>总评成绩</th>
+                        <th>考试时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- 2. 导入/导出 -->
+        <div class="tab-pane fade" id="export" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-primary text-white">批量导入/导出成绩</div>
+                <div class="card-body">
+                    <h5>导出成绩</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <select id="exportCourseSelect" class="form-select">
+                                <option value="">全部课程</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-success" onclick="exportScores()">导出为 Excel</button>
+                        </div>
+                    </div>
+                    <hr>
+                    <h5>批量导入成绩</h5>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <input type="file" id="importFile" class="form-control" accept=".xlsx,.xls">
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-info" onclick="importScores()">上传并导入</button>
+                        </div>
+                        <div class="col-md-12 mt-2">
+                            <small class="text-muted">Excel 必须包含列：学生姓名、课程名称、平时成绩、期末成绩</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 成绩统计图表 -->
+        <div class="tab-pane fade" id="stats" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-primary text-white">成绩统计图表</div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label>选择课程</label>
+                            <select id="statsCourseSelect" class="form-select">
+                                <option value="">全部课程</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label>图表类型</label>
+                            <select id="chartType" class="form-select">
+                                <option value="bar">柱状图</option>
+                                <option value="line">折线图</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label>&nbsp;</label><br>
+                            <button class="btn btn-primary" onclick="refreshChart()">刷新图表</button>
+                        </div>
+                        <div class="col-md-2">
+                            <label>&nbsp;</label><br>
+                            <button class="btn btn-success" onclick="saveChartAsImage()">保存图片</button>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <canvas id="scoreChart" width="400" height="300"></canvas>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-sm table-bordered" id="statsTable">
+                                <thead>
+                                    <tr><th>课程</th><th>平均分</th><th>最高分</th><th>最低分</th><th>及格率(%)</th><th>优秀率(%)</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 成绩构成自定义 -->
+        <div class="tab-pane fade" id="grading" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-primary text-white">成绩构成自定义</div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label>选择课程</label>
+                            <select id="templateCourseSelect" class="form-select"></select>
+                        </div>
+                        <div class="col-md-2">
+                            <label>&nbsp;</label><br>
+                            <button class="btn btn-info" onclick="loadGradingTemplate()">加载当前设置</button>
+                        </div>
+                    </div>
+                    <div id="templatePanel" style="display:none;">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <label>平时成绩占比 (%)</label>
+                                <input type="number" id="usualPercent" class="form-control" value="40" oninput="autoSaveTemplate()">
+                            </div>
+                            <div class="col-md-3">
+                                <label>期末成绩占比 (%)</label>
+                                <input type="number" id="examPercent" class="form-control" value="60" oninput="autoSaveTemplate()">
+                            </div>
+                            <div class="col-md-2">
+                                <label>&nbsp;</label><br>
+                                <button class="btn btn-success" onclick="saveGradingTemplate()">保存设置</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. 课程与班级管理 -->
+        <div class="tab-pane fade" id="courseclass" role="tabpanel">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-info text-white">课程管理</div>
+                        <div class="card-body">
+                            <button class="btn btn-sm btn-primary mb-2" onclick="showAddCourseModal()">+ 添加课程</button>
+                            <table class="table table-sm" id="courseTable">
+                                <thead><tr><th>ID</th><th>课程名</th><th>学分</th><th>学期</th><th>操作</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-info text-white">班级管理</div>
+                        <div class="card-body">
+                            <button class="btn btn-sm btn-primary mb-2" onclick="showAddClassModal()">+ 添加班级</button>
+                            <table class="table table-sm" id="classTable">
+                                <thead><tr><th>ID</th><th>班级名称</th><th>专业</th><th>年级</th><th>操作</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card mt-3">
+                <div class="card-header bg-info text-white">学生分配班级</div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <select id="studentSelect" class="form-select"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <select id="classSelectForStudent" class="form-select"></select>
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-warning" onclick="assignStudentToClass()">分配</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. 申诉处理 -->
+        <div class="tab-pane fade" id="appeal" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-primary text-white">成绩申诉处理</div>
+                <div class="card-body">
+                    <table class="table table-bordered" id="appealTable">
+                        <thead><tr><th>学生</th><th>课程</th><th>成绩</th><th>申诉理由</th><th>状态</th><th>操作</th></tr></thead>
+                        <tbody><tr><td colspan="6" class="text-center">暂无待处理申诉</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= 模态框定义 ================= -->
+<!-- 新增成绩模态框（平时+期末） -->
+<div class="modal fade" id="addScoreModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white"><h5>新增成绩</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="card mb-2"><div class="card-header bg-light">学生信息</div><div class="card-body">
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="isNewStudentCheckbox"><label>添加新学生</label></div>
+                    <div id="existingStudentDiv"><label>选择已有学生</label><select id="newStudentId" class="form-select"></select></div>
+                    <div id="newStudentDiv" style="display:none;"><label>学生姓名</label><input type="text" id="newStudentName" class="form-control"><label>班级</label><input type="text" id="newClass" class="form-control"></div>
+                </div></div>
+                <div class="card mb-2"><div class="card-header bg-light">课程信息</div><div class="card-body">
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="isNewCourseCheckbox"><label>添加新课程</label></div>
+                    <div id="existingCourseDiv"><label>选择已有课程</label><select id="newCourseId" class="form-select"></select></div>
+                    <div id="newCourseDiv" style="display:none;"><label>课程名称</label><input type="text" id="newCourseName" class="form-control"><label>学分</label><input type="number" id="newCredit" value="2" class="form-control"><label>学期</label><input type="text" id="newSemester" class="form-control"></div>
+                </div></div>
+                <div class="card"><div class="card-header bg-light">成绩</div><div class="card-body">
+                    <label>平时成绩 (0-100)</label>
+                    <input type="number" id="newUsualScore" class="form-control mb-2" step="0.1" min="0" max="100">
+                    <label>期末成绩 (0-100)</label>
+                    <input type="number" id="newExamScore" class="form-control" step="0.1" min="0" max="100">
+                </div></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-primary" onclick="addScore()">保存</button><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑成绩模态框（平时+期末） -->
+<div class="modal fade" id="editScoreModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>编辑成绩</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="editScoreId">
+                <label>平时成绩</label>
+                <input type="number" id="editUsualScore" class="form-control mb-2" step="0.1">
+                <label>期末成绩</label>
+                <input type="number" id="editExamScore" class="form-control" step="0.1">
+            </div>
+            <div class="modal-footer"><button class="btn btn-primary" onclick="updateScore()">保存</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- 课程编辑模态框 -->
+<div class="modal fade" id="courseModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5>编辑课程</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><input type="hidden" id="courseId"><label>课程名</label><input type="text" id="courseName" class="form-control"><label>学分</label><input type="number" id="courseCredit" class="form-control"><label>学期</label><input type="text" id="courseSemester" class="form-control"></div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="saveCourse()">保存</button></div>
+</div></div></div>
+
+<!-- 班级编辑模态框 -->
+<div class="modal fade" id="classModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5>编辑班级</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><input type="hidden" id="classId"><label>班级名</label><input type="text" id="className" class="form-control"><label>专业</label><input type="text" id="classMajor" class="form-control"><label>年级</label><input type="text" id="classGrade" class="form-control"></div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="saveClass()">保存</button></div>
+</div></div></div>
+
+<!-- 申诉回复模态框 -->
+<div class="modal fade" id="replyModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5>回复申诉</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><input type="hidden" id="appealId"><label>回复内容</label><textarea id="replyText" class="form-control" rows="3"></textarea><label>处理结果</label><select id="appealStatus" class="form-select"><option value="approved">通过</option><option value="rejected">拒绝</option></select></div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="submitReply()">提交</button></div>
+</div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // ==================== 全局变量 ====================
+    let currentSortStudent = false, currentSortCourse = false, currentFilterCourse = '';
+    let chartInstance = null;
+
+    // DOM 元素
+    const isNewStudent = document.getElementById('isNewStudentCheckbox');
+    const existingStudentDiv = document.getElementById('existingStudentDiv');
+    const newStudentDiv = document.getElementById('newStudentDiv');
+    const isNewCourse = document.getElementById('isNewCourseCheckbox');
+    const existingCourseDiv = document.getElementById('existingCourseDiv');
+    const newCourseDiv = document.getElementById('newCourseDiv');
+    const addModal = document.getElementById('addScoreModal');
+
+    // 新增模态框切换逻辑
+    isNewStudent.addEventListener('change', function() {
+        existingStudentDiv.style.display = this.checked ? 'none' : 'block';
+        newStudentDiv.style.display = this.checked ? 'block' : 'none';
+    });
+    isNewCourse.addEventListener('change', function() {
+        existingCourseDiv.style.display = this.checked ? 'none' : 'block';
+        newCourseDiv.style.display = this.checked ? 'block' : 'none';
+    });
+    addModal.addEventListener('show.bs.modal', function() {
+        isNewStudent.checked = false; existingStudentDiv.style.display='block'; newStudentDiv.style.display='none';
+        isNewCourse.checked = false; existingCourseDiv.style.display='block'; newCourseDiv.style.display='none';
+        document.getElementById('newStudentId').value=''; document.getElementById('newStudentName').value=''; document.getElementById('newClass').value='';
+        document.getElementById('newCourseId').value=''; document.getElementById('newCourseName').value=''; document.getElementById('newCredit').value='2'; document.getElementById('newSemester').value='';
+        document.getElementById('newUsualScore').value=''; document.getElementById('newExamScore').value='';
+        loadCommonSelects();
+    });
+
+    // ==================== 加载课程和学生下拉框 ====================
+    async function loadCommonSelects() {
+        const resp = await fetch('/api/teacher/scores');
+        const data = await resp.json();
+        if (data.code === 200) {
+            let courseOpts = '<option value="">请选择课程</option>';
+            let studentOpts = '<option value="">请选择学生</option>';
+            for(let c of data.courses) courseOpts += `<option value="${c.id}">${c.name}</option>`;
+            for(let s of data.students) studentOpts += `<option value="${s.id}">${s.real_name} (${s.class_name||'未分班'})</option>`;
+            document.getElementById('newCourseId').innerHTML = courseOpts;
+            document.getElementById('newStudentId').innerHTML = studentOpts;
+            document.getElementById('exportCourseSelect').innerHTML = '<option value="">全部课程</option>' + courseOpts;
+            document.getElementById('statsCourseSelect').innerHTML = '<option value="">全部课程</option>' + courseOpts;
+            document.getElementById('templateCourseSelect').innerHTML = courseOpts;
+        }
+    }
+
+    // ==================== 加载成绩表格 ====================
+    async function loadScoresTable() {
+        let url = `/api/teacher/scores?sort_student=${currentSortStudent?1:0}&sort_course=${currentSortCourse?1:0}`;
+        if (currentFilterCourse) url += `&course_id=${currentFilterCourse}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (data.code === 200) {
+            const tbody = document.querySelector('#scoreTable tbody');
+            tbody.innerHTML = '';
+            for(let s of data.scores) {
+                const usual = s.usual_score ?? '-';
+                const exam = s.exam_score ?? '-';
+                const total = s.total_score ?? (s.score ?? '-');
+                const className = s.class_name || '未分班';   // 新增班级字段
+                tbody.innerHTML += `<tr>
+                    <td>${escapeHtml(s.student_name)}</td>
+                    <td>${escapeHtml(className)}</td>          <!-- 新增班级列 -->
+                    <td>${escapeHtml(s.course_name)}</td>
+                    <td>${usual}</td>
+                    <td>${exam}</td>
+                    <td>${total}</td>
+                    <td>${new Date(s.exam_time).toLocaleDateString()}</td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" onclick="deleteStudent(${s.student_id})">删除学生</button>
+                        <button class="btn btn-sm btn-warning" onclick="openEditModal(${s.id}, ${s.usual_score??''}, ${s.exam_score??''})">编辑</button>
+                    </td>
+                </tr>`;
+            }
+            const filterSelect = document.getElementById('filterCourse');
+            filterSelect.innerHTML = '<option value="">全部课程</option>';
+            for(let c of data.courses) filterSelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+        }
+    }
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+
+    // ==================== 成绩 CRUD ====================
+    async function addScore() {
+        let usual = document.getElementById('newUsualScore').value;
+        let exam = document.getElementById('newExamScore').value;
+        if (usual === '' || exam === '' || usual<0 || usual>100 || exam<0 || exam>100) {
+            alert('请填写有效的平时成绩和期末成绩（0-100）');
+            return;
+        }
+        let payload = { usual_score: parseFloat(usual), exam_score: parseFloat(exam) };
+        if (isNewStudent.checked) {
+            let name = document.getElementById('newStudentName').value.trim();
+            if(!name) { alert('请填写学生姓名'); return; }
+            payload.student_name = name;
+            payload.class_name = document.getElementById('newClass').value.trim() || '未分班';
+        } else {
+            let sid = document.getElementById('newStudentId').value;
+            if(!sid) { alert('请选择学生'); return; }
+            payload.student_id = parseInt(sid);
+        }
+        if (isNewCourse.checked) {
+            let cname = document.getElementById('newCourseName').value.trim();
+            if(!cname) { alert('请填写课程名称'); return; }
+            payload.course_name = cname;
+            payload.credit = parseInt(document.getElementById('newCredit').value) || 2;
+            let sem = document.getElementById('newSemester').value.trim();
+            if(sem) payload.semester = sem;
+        } else {
+            let cid = document.getElementById('newCourseId').value;
+            if(!cid) { alert('请选择课程'); return; }
+            payload.course_id = parseInt(cid);
+        }
+        const resp = await fetch('/api/teacher/score', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) { bootstrap.Modal.getInstance(addModal).hide(); loadScoresTable(); loadCommonSelects(); }
+    }
+
+    function openEditModal(id, usualScore, examScore) {
+        document.getElementById('editScoreId').value = id;
+        document.getElementById('editUsualScore').value = usualScore;
+        document.getElementById('editExamScore').value = examScore;
+        new bootstrap.Modal(document.getElementById('editScoreModal')).show();
+    }
+    async function updateScore() {
+        let id = document.getElementById('editScoreId').value;
+        let usual = document.getElementById('editUsualScore').value;
+        let exam = document.getElementById('editExamScore').value;
+        if (usual === '' || exam === '' || usual<0 || usual>100 || exam<0 || exam>100) {
+            alert('平时成绩和期末成绩均需在0-100范围内');
+            return;
+        }
+        const resp = await fetch(`/api/teacher/score/${id}`, {
+            method:'PUT',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({ usual_score: parseFloat(usual), exam_score: parseFloat(exam) })
+        });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) { bootstrap.Modal.getInstance(document.getElementById('editScoreModal')).hide(); loadScoresTable(); }
+    }
+    async function deleteStudent(studentId) {
+        if(!confirm('删除学生将同时删除其所有成绩记录，确定？')) return;
+        const resp = await fetch(`/api/teacher/student/${studentId}`, { method:'DELETE' });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) loadScoresTable();
+    }
+
+    // ==================== 导出/导入 ====================
+    async function exportScores() {
+        let courseId = document.getElementById('exportCourseSelect').value;
+        let url = '/api/teacher/export_scores';
+        if(courseId) url += `?course_id=${courseId}`;
+        window.location.href = url;
+    }
+    async function importScores() {
+        let fileInput = document.getElementById('importFile');
+        if(!fileInput.files[0]) { alert('请选择Excel文件'); return; }
+        let formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        const resp = await fetch('/api/teacher/import_scores', { method:'POST', body:formData });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) { loadScoresTable(); loadCommonSelects(); }
+    }
+
+    // ==================== 统计图表 ====================
+    async function refreshChart() {
+        let courseId = document.getElementById('statsCourseSelect').value;
+        const respStats = await fetch('/api/teacher/course_stats');
+        const statsData = await respStats.json();
+        const statsTableBody = document.querySelector('#statsTable tbody');
+        statsTableBody.innerHTML = '';
+        let selectedCourseName = '全部课程';
+        for(let stat of statsData.stats) {
+            if(courseId && stat.id == courseId) selectedCourseName = stat.name;
+            statsTableBody.innerHTML += `<tr><td>${stat.name}</td><td>${stat.avg_score}</td><td>${stat.max_score}</td><td>${stat.min_score}</td><td>${stat.pass_rate}</td><td>${stat.excellent_rate}</td></tr>`;
+        }
+        const histResp = await fetch(`/api/teacher/score_histogram?course_id=${courseId||''}`);
+        const histData = await histResp.json();
+        const labels = Object.keys(histData.histogram);
+        const values = Object.values(histData.histogram);
+        const ctx = document.getElementById('scoreChart').getContext('2d');
+        if(chartInstance) chartInstance.destroy();
+        const chartType = document.getElementById('chartType').value;
+        chartInstance = new Chart(ctx, {
+            type: chartType,
+            data: { labels: labels, datasets: [{ label: `分数段人数 (${selectedCourseName})`, data: values, backgroundColor: 'rgba(54, 162, 235, 0.5)' }] },
+            options: { responsive: true, scales: { y: { beginAtZero: true, title: { display: true, text: '人数' } } } }
+        });
+    }
+    function saveChartAsImage() {
+        const canvas = document.getElementById('scoreChart');
+        canvas.toBlob(blob => saveAs(blob, `成绩统计_${new Date().toISOString().slice(0,19)}.png`));
+    }
+
+    // ==================== 成绩构成自定义（含自动保存） ====================
+    // 防抖函数
+    function debounce(fn, delay = 500) {
+        let timer = null;
+        return function(...args) {
+            clearTimeout(timer);
+            timer = setTimeout(() => fn.apply(this, args), delay);
+        };
+    }
+
+    // 自动保存函数（防抖）
+    const autoSaveTemplate = debounce(function() {
+        let courseId = document.getElementById('templateCourseSelect').value;
+        if (!courseId) return;
+        let usual = parseInt(document.getElementById('usualPercent').value) || 0;
+        let exam = parseInt(document.getElementById('examPercent').value) || 0;
+        if (usual + exam !== 100) {
+            // 比例不对则不保存，可短暂提示或忽略
+            return;
+        }
+        fetch(`/api/teacher/grading_template/${courseId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ usual_percent: usual, exam_percent: exam })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.code === 200) {
+                // 自动保存成功，刷新成绩表格以更新总评
+                loadScoresTable();
+                // 可选：显示简短成功提示（如闪一下）
+            } else {
+                // 不弹窗以免干扰，仅console
+                console.warn('自动保存失败：', data.message);
+            }
+        })
+        .catch(err => console.error('自动保存异常：', err));
+    }, 500);
+
+    async function loadGradingTemplate() {
+        let courseId = document.getElementById('templateCourseSelect').value;
+        if(!courseId) { alert('请先选择课程'); return; }
+        const resp = await fetch(`/api/teacher/grading_template/${courseId}`);
+        const data = await resp.json();
+        if(data.code===200 && data.template) {
+            document.getElementById('usualPercent').value = data.template.usual_percent;
+            document.getElementById('examPercent').value = data.template.exam_percent;
+        } else {
+            document.getElementById('usualPercent').value = 40;
+            document.getElementById('examPercent').value = 60;
+        }
+        document.getElementById('templatePanel').style.display = 'block';
+    }
+    async function saveGradingTemplate() {
+        let courseId = document.getElementById('templateCourseSelect').value;
+        if(!courseId) { alert('请选择课程'); return; }
+        let usual = parseInt(document.getElementById('usualPercent').value);
+        let exam = parseInt(document.getElementById('examPercent').value);
+        if(usual+exam !== 100) { alert('比例之和必须为100'); return; }
+        const resp = await fetch(`/api/teacher/grading_template/${courseId}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({usual_percent:usual, exam_percent:exam}) });
+        const data = await resp.json();
+        alert(data.message);
+        if(data.code===200) loadScoresTable();
+    }
+
+    // ==================== 课程与班级管理 ====================
+    async function loadCourses() {
+        const resp = await fetch('/api/teacher/courses');
+        const data = await resp.json();
+        let html = '';
+        for(let c of data.courses) {
+            html += `<tr><td>${c.id}</td><td>${c.name}</td><td>${c.credit}</td><td>${c.semester||''}</td><td><button class="btn btn-sm btn-warning" onclick="editCourse(${c.id},'${c.name}',${c.credit},'${c.semester||''}')">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteCourse(${c.id})">删除</button></td></tr>`;
+        }
+        document.querySelector('#courseTable tbody').innerHTML = html;
+    }
+    async function loadClasses() {
+        const resp = await fetch('/api/teacher/classes');
+        const data = await resp.json();
+        let html = '';
+        for(let cls of data.classes) {
+            html += `<tr><td>${cls.id}</td><td>${cls.name}</td><td>${cls.major||''}</td><td>${cls.grade||''}</td><td><button class="btn btn-sm btn-warning" onclick="editClass(${cls.id},'${cls.name}','${cls.major||''}','${cls.grade||''}')">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteClass(${cls.id})">删除</button></td></tr>`;
+        }
+        document.querySelector('#classTable tbody').innerHTML = html;
+        const studentResp = await fetch('/api/teacher/scores');
+        const studentData = await studentResp.json();
+        let studentOpts = '<option value="">请选择学生</option>';
+        for(let s of studentData.students) studentOpts += `<option value="${s.id}">${s.real_name}</option>`;
+        document.getElementById('studentSelect').innerHTML = studentOpts;
+        let classOpts = '<option value="">请选择班级</option>';
+        for(let cls of data.classes) classOpts += `<option value="${cls.id}">${cls.name}</option>`;
+        document.getElementById('classSelectForStudent').innerHTML = classOpts;
+    }
+    function showAddCourseModal() { document.getElementById('courseId').value=''; document.getElementById('courseName').value=''; document.getElementById('courseCredit').value=2; document.getElementById('courseSemester').value=''; new bootstrap.Modal(document.getElementById('courseModal')).show(); }
+    function editCourse(id,name,credit,semester) { document.getElementById('courseId').value=id; document.getElementById('courseName').value=name; document.getElementById('courseCredit').value=credit; document.getElementById('courseSemester').value=semester; new bootstrap.Modal(document.getElementById('courseModal')).show(); }
+    async function saveCourse() {
+        let id = document.getElementById('courseId').value;
+        let name = document.getElementById('courseName').value;
+        let credit = document.getElementById('courseCredit').value;
+        let semester = document.getElementById('courseSemester').value;
+        let url = id ? `/api/teacher/course/${id}` : '/api/teacher/course';
+        let method = id ? 'PUT' : 'POST';
+        const resp = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, credit, semester}) });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) { bootstrap.Modal.getInstance(document.getElementById('courseModal')).hide(); loadCourses(); loadCommonSelects(); }
+    }
+    async function deleteCourse(id) { if(confirm('删除课程会影响关联成绩，确认？')) { const resp = await fetch(`/api/teacher/course/${id}`,{method:'DELETE'}); const data=await resp.json(); alert(data.message); if(resp.ok) loadCourses(); } }
+    function showAddClassModal() { document.getElementById('classId').value=''; document.getElementById('className').value=''; document.getElementById('classMajor').value=''; document.getElementById('classGrade').value=''; new bootstrap.Modal(document.getElementById('classModal')).show(); }
+    function editClass(id,name,major,grade) { document.getElementById('classId').value=id; document.getElementById('className').value=name; document.getElementById('classMajor').value=major; document.getElementById('classGrade').value=grade; new bootstrap.Modal(document.getElementById('classModal')).show(); }
+    async function saveClass() {
+        let id = document.getElementById('classId').value;
+        let name = document.getElementById('className').value;
+        let major = document.getElementById('classMajor').value;
+        let grade = document.getElementById('classGrade').value;
+        let url = id ? `/api/teacher/class/${id}` : '/api/teacher/class';
+        let method = id ? 'PUT' : 'POST';
+        const resp = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, major, grade}) });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) { bootstrap.Modal.getInstance(document.getElementById('classModal')).hide(); loadClasses(); }
+    }
+    async function deleteClass(id) { if(confirm('删除班级不会影响学生，但会解除关联')) { const resp = await fetch(`/api/teacher/class/${id}`,{method:'DELETE'}); const data=await resp.json(); alert(data.message); if(resp.ok) loadClasses(); } }
+    async function assignStudentToClass() {
+        let studentId = document.getElementById('studentSelect').value;
+        let classId = document.getElementById('classSelectForStudent').value;
+        if(!studentId || !classId) { alert('请选择学生和班级'); return; }
+        const resp = await fetch(`/api/teacher/student/${studentId}/class`, {
+            method:'PUT',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({class_id:classId})
+        });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) {
+            // 分配成功后刷新学生下拉和班级下拉，并刷新成绩表格
+            loadClasses();      // 重新加载学生和班级下拉框
+            loadScoresTable();  // 刷新成绩表格显示班级变更
+        }
+    }
+
+    // ==================== 申诉处理 ====================
+    async function loadAppeals() {
+        const resp = await fetch('/api/teacher/appeals');
+        const data = await resp.json();
+        let html = '';
+        for(let a of data.appeals) {
+            html += `<tr><td>${a.student_name}</td><td>${a.course_name}</td><td>${a.score}</td><td>${a.reason}</td><td>${a.status}</td><td><button class="btn btn-sm btn-primary" onclick="openReplyModal(${a.id})">回复</button></td></tr>`;
+        }
+        document.querySelector('#appealTable tbody').innerHTML = html || '<tr><td colspan="6" class="text-center">暂无待处理申诉</td></tr>';
+    }
+    function openReplyModal(appealId) {
+        document.getElementById('appealId').value = appealId;
+        document.getElementById('replyText').value = '';
+        document.getElementById('appealStatus').value = 'approved';
+        new bootstrap.Modal(document.getElementById('replyModal')).show();
+    }
+    async function submitReply() {
+        let appealId = document.getElementById('appealId').value;
+        let reply = document.getElementById('replyText').value;
+        let status = document.getElementById('appealStatus').value;
+        const resp = await fetch(`/api/teacher/appeal/${appealId}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({reply, status}) });
+        const data = await resp.json();
+        alert(data.message);
+        if(resp.ok) { bootstrap.Modal.getInstance(document.getElementById('replyModal')).hide(); loadAppeals(); }
+    }
+
+    // ==================== 事件绑定 ====================
+    // 课程筛选 change 事件
+    document.getElementById('filterCourse').addEventListener('change', (e) => {
+        currentFilterCourse = e.target.value;
+        loadScoresTable();
+    });
+
+    // “全部”按钮：重置筛选，显示全部课程
+    document.getElementById('clearFilterBtn').addEventListener('click', function() {
+        document.getElementById('filterCourse').value = '';
+        document.getElementById('filterCourse').dispatchEvent(new Event('change'));
+    });
+
+    document.getElementById('sortStudentBtn').onclick = () => {
+        currentSortStudent = !currentSortStudent;
+        currentSortCourse = false;
+        loadScoresTable();
+    };
+    document.getElementById('sortCourseBtn').onclick = () => {
+        currentSortCourse = !currentSortCourse;
+        currentSortStudent = false;
+        loadScoresTable();
+    };
+
+    // ==================== 初始化所有数据 ====================
+    loadScoresTable();
+    loadCommonSelects();
+    loadCourses();
+    loadClasses();
+    loadAppeals();
+    refreshChart();
+    setInterval(loadAppeals, 30000);
+</script>
+</body>
+</html>
